@@ -1,0 +1,55 @@
+set(csv "${TEST_DIR}/ecg-cli-input.csv")
+file(WRITE "${csv}" "sample,mv\n0,0.10\n1,0.15\n2,NA\n5,0.05\n6,0.1\n")
+
+foreach(chunk_size IN ITEMS 1 100)
+    execute_process(COMMAND "${CLI}" analyze --csv "${csv}" --sample-rate 250 --lead II --chunk-size "${chunk_size}"
+        RESULT_VARIABLE status OUTPUT_VARIABLE report ERROR_VARIABLE error)
+    if(NOT status EQUAL 0)
+        message(FATAL_ERROR "CSV CLI failed: ${error}")
+    endif()
+    if(DEFINED previous AND NOT report STREQUAL previous)
+        message(FATAL_ERROR "Changing block size changed the JSON report")
+    endif()
+    set(previous "${report}")
+endforeach()
+
+string(JSON version GET "${report}" schema_version)
+string(JSON lead GET "${report}" lead)
+string(JSON timeline GET "${report}" summary timeline_samples)
+string(JSON fraction GET "${report}" summary usable_fraction)
+string(JSON gap GET "${report}" quality 2 status)
+if(NOT version EQUAL 1 OR NOT lead STREQUAL "II" OR NOT timeline EQUAL 7 OR NOT gap STREQUAL "gap"
+        OR fraction LESS 0.571 OR fraction GREATER 0.572)
+    message(FATAL_ERROR "Unexpected CLI report: ${report}")
+endif()
+
+execute_process(COMMAND "${CLI}" analyze --csv "${csv}" --sample-rate 50
+    RESULT_VARIABLE invalid_status OUTPUT_VARIABLE invalid_report ERROR_VARIABLE error)
+if(invalid_status EQUAL 0 OR NOT invalid_report STREQUAL "" OR NOT error MATCHES "sample rate")
+    message(FATAL_ERROR "Invalid sample rate was not reported correctly")
+endif()
+
+set(multi_csv "${TEST_DIR}/ecg-cli-multilead.csv")
+file(WRITE "${multi_csv}" "sample,II,V1\n0,0.10,0.10\n1,0.15,0.15\n2,NA,0.16\n5,0.05,NA\n6,0.10,NA\n")
+unset(previous)
+foreach(chunk_size IN ITEMS 1 100)
+    execute_process(COMMAND "${CLI}" analyze --csv "${multi_csv}" --sample-rate 250 --leads V1,II --chunk-size "${chunk_size}"
+        RESULT_VARIABLE status OUTPUT_VARIABLE report ERROR_VARIABLE error)
+    if(NOT status EQUAL 0)
+        message(FATAL_ERROR "Multi-lead CLI failed: ${error}")
+    endif()
+    if(DEFINED previous AND NOT report STREQUAL previous)
+        message(FATAL_ERROR "Changing block size changed the multi-lead report")
+    endif()
+    set(previous "${report}")
+endforeach()
+
+string(JSON version GET "${report}" schema_version)
+string(JSON primary GET "${report}" leads 0 name)
+string(JSON secondary GET "${report}" leads 1 name)
+string(JSON gap GET "${report}" quality 1 status)
+string(JSON coverage GET "${report}" summary usable_samples)
+if(NOT version EQUAL 2 OR NOT primary STREQUAL "V1" OR NOT secondary STREQUAL "II"
+        OR NOT gap STREQUAL "unavailable" OR NOT coverage EQUAL 5)
+    message(FATAL_ERROR "Unexpected multi-lead CLI report: ${report}")
+endif()

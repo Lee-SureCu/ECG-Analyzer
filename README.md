@@ -11,8 +11,7 @@ cmake --preset default
 cmake --build --preset default
 ctest --preset default
 ```
-
-Visual Studio 生成器的程序位于 `out/build/default/Debug/ecg_cli.exe`。单配置生成器的程序位于 `out/build/default/`。核心库和命令行均使用 C++ 标准库。
+核心库和命令行均使用 C++ 标准库。
 
 ## 使用
 
@@ -33,7 +32,7 @@ $ecgCli = '.\out\build\default\Debug\ecg_cli.exe'
     Set-Content -Encoding utf8 '.\analysis.json'
 ```
 
-WFDB 读取器支持 MIT-BIH 风格的单段记录、格式 212 和 16、每导联每帧一个样点，以及标定后的 `V`、`mV`、`uV`。`.hea` 中的采样率、增益和基线用于时间和幅值换算。导联索引从 0 开始。将公开数据集的 `.hea`、`.dat` 和 `.atr` 放在同一目录即可运行以下示例。[PhysioNet MIT-BIH 数据集](https://physionet.org/content/mitdb/1.0.0/)
+WFDB 读取器支持 MIT-BIH 风格的单段记录、格式 212 和 16、每导联每帧一个样点，以及标定后的 `V`、`mV`、`uV`。`.hea` 中的采样率、增益和基线用于时间和幅值换算。导联索引从 0 开始。将公开数据集的 `.hea`、`.dat` 和 `.atr` 放在同一目录即可运行以下示例。
 
 ```powershell
 & $ecgCli evaluate --wfdb '.\mitdb\100.hea' --lead 0 `
